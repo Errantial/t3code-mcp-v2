@@ -199,8 +199,8 @@ export function registerPhase2(server: McpServer, getClient: () => T3Client) {
       title: "Start a new T3 thread",
       description:
         "Create a new agent thread in a project and send its first message, starting the agent. " +
-        "The thread runs directly in the project workspace (worktree isolation is only available " +
-        "from the T3 UI). Model defaults to the project's default, falling back to the project's " +
+        "The thread runs in the project workspace by default; pass workspaceStrategy " +
+        "{type: 'worktree', baseRef} to start it in a new worktree. Model defaults to the project's default, falling back to the project's " +
         "most recent thread's model. runtimeMode defaults to approval-required (safest); pass " +
         "full-access for autonomous work.",
       inputSchema: {
@@ -233,6 +233,31 @@ export function registerPhase2(server: McpServer, getClient: () => T3Client) {
           .optional()
           .describe("Permission mode (default approval-required)"),
         interactionMode: z.enum(["default", "plan"]).optional(),
+        workspaceStrategy: z
+          .discriminatedUnion("type", [
+            z.object({
+              type: z.literal("root"),
+              branch: z.string().min(1).optional(),
+            }),
+            z.object({
+              type: z.literal("worktree"),
+              baseRef: z
+                .string()
+                .min(1)
+                .describe("Branch or ref the new worktree starts from, e.g. master"),
+              branch: z
+                .string()
+                .min(1)
+                .optional()
+                .describe("Name of the new branch (default: chosen by T3)"),
+              startFromOrigin: z
+                .boolean()
+                .optional()
+                .describe("Start from origin/<baseRef> instead of the local ref"),
+            }),
+          ])
+          .optional()
+          .describe("Workspace of the thread (default: the project root)"),
       },
     },
     async (args) => {
@@ -282,7 +307,7 @@ export function registerPhase2(server: McpServer, getClient: () => T3Client) {
           modelSelection,
           runtimeMode,
           interactionMode,
-          workspaceStrategy: { type: "root" },
+          workspaceStrategy: args.workspaceStrategy ?? { type: "root" },
           initialMessage: {
             messageId: newId(),
             text: args.message,
@@ -296,6 +321,7 @@ export function registerPhase2(server: McpServer, getClient: () => T3Client) {
           project: project.title,
           model: `${modelSelection.instanceId}/${modelSelection.model}`,
           runtimeMode,
+          workspaceStrategy: args.workspaceStrategy?.type ?? "root",
           runId: result.runId,
           messageId: result.messageId,
           note: "Agent is starting. Use wait_for_turn to get the first reply.",
