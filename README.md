@@ -177,6 +177,6 @@ Clients connect to `http://<machine>:3774/` with `Authorization: Bearer <secret>
 
 ## Notes / limitations
 
-- `create_thread` uses T3's launch lifecycle with an explicit root-workspace strategy. It runs in the project checkout; worktree selection is not exposed by this tool.
+- `create_thread` uses T3's launch lifecycle. It runs in the project checkout by default; pass `workspaceStrategy: {type: "worktree", baseRef, startFromOrigin?}` to start the thread in a new worktree.
 - Image attachments not yet supported on `send_message`.
 - Revoke access anytime: `npx t3@latest auth session list` / `... revoke`.

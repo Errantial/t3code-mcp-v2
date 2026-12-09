@@ -198,3 +198,51 @@ test("workspace_digest excludes old done/error threads by default", async () => 
     6,
   );
 });
+
+function launchClient() {
+  const launches = [];
+  return {
+    launches,
+    shell: async () => ({
+      snapshotSequence: 1,
+      projects: [
+        {
+          id: "p",
+          title: "p",
+          workspaceRoot: "/tmp",
+          defaultModelSelection: { instanceId: "claude", model: "test" },
+        },
+      ],
+      threads: [],
+      updatedAt: ago(0),
+    }),
+    launch: async (input) => {
+      launches.push(input);
+      return { runId: "run-1", messageId: input.initialMessage.messageId };
+    },
+  };
+}
+
+test("create_thread uses the project root by default", async () => {
+  const client = launchClient();
+  const result = value(
+    await tools(client).get("create_thread")({ projectId: "p", message: "hi" }),
+  );
+  assert.deepEqual(client.launches[0].workspaceStrategy, { type: "root" });
+  assert.equal(result.workspaceStrategy, "root");
+});
+
+test("create_thread passes a worktree strategy through", async () => {
+  const client = launchClient();
+  const strategy = { type: "worktree", baseRef: "master", startFromOrigin: true };
+  const result = value(
+    await tools(client).get("create_thread")({
+      projectId: "p",
+      message: "hi",
+      workspaceStrategy: strategy,
+    }),
+  );
+  assert.deepEqual(client.launches[0].workspaceStrategy, strategy);
+  assert.equal(result.workspaceStrategy, "worktree");
+  assert.equal(result.runId, "run-1");
+});
